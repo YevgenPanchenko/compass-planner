@@ -22,6 +22,7 @@ import ua.compass.planner.ui.AppViewModel
 import ua.compass.planner.ui.components.DrawerButton
 import ua.compass.planner.ui.components.EmptyState
 import ua.compass.planner.ui.components.TaskCard
+import ua.compass.planner.ui.components.rememberSubtaskActions
 import ua.compass.planner.ui.components.taskColor
 import ua.compass.planner.ui.components.taskMeta
 import ua.compass.planner.util.Dates
@@ -146,6 +147,7 @@ fun TasksScreen(vm: AppViewModel) {
                             onToggle = { vm.toggleTask(task.id) },
                             onClick = { vm.editTask(task) },
                             showHandle = false,
+                            subtaskActions = rememberSubtaskActions(task, vm),
                             modifier = Modifier.animateItem(),
                         )
                     }

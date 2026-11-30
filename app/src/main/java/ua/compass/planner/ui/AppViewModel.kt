@@ -16,6 +16,7 @@ import ua.compass.planner.data.JournalEntry
 import ua.compass.planner.data.Palette
 import ua.compass.planner.data.Quadrant
 import ua.compass.planner.data.Role
+import ua.compass.planner.data.Subtask
 import ua.compass.planner.data.Task
 import ua.compass.planner.data.movedTo
 import ua.compass.planner.util.Dates
@@ -89,6 +90,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleTask(id: Long) = updateTask(id) { it.copy(done = !it.done) }
+
+    fun addSubtasks(taskId: Long, titles: List<String>) {
+        val clean = titles.map { it.trim() }.filter { it.isNotEmpty() }
+        if (clean.isEmpty()) return
+        updateTask(taskId) { t -> t.copy(subtasks = t.subtasks + clean.map { Subtask(id = repo.newId(), title = it) }) }
+    }
+
+    fun toggleSubtask(taskId: Long, subtaskId: Long) = updateTask(taskId) { t ->
+        t.copy(subtasks = t.subtasks.map { if (it.id == subtaskId) it.copy(done = !it.done) else it })
+    }
+
+    fun renameSubtask(taskId: Long, subtaskId: Long, title: String) = updateTask(taskId) { t ->
+        t.copy(subtasks = t.subtasks.map { if (it.id == subtaskId) it.copy(title = title.trim()) else it })
+    }
+
+    fun deleteSubtask(taskId: Long, subtaskId: Long) = updateTask(taskId) { t ->
+        t.copy(subtasks = t.subtasks.filterNot { it.id == subtaskId })
+    }
+
+    fun newSubtaskId(): Long = repo.newId()
 
     fun setQuadrant(id: Long, q: Quadrant) = updateTask(id) { it.copy(important = q.important, urgent = q.urgent) }
 

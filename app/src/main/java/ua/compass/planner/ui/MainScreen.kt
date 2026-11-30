@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
 package ua.compass.planner.ui
 
 import androidx.activity.compose.BackHandler
@@ -45,8 +47,11 @@ private enum class Destination(val label: Int, val icon: ImageVector) {
     SETTINGS(R.string.nav_settings, Icons.Rounded.Settings),
 }
 
-private val bottomBar = listOf(
-    Destination.CALENDAR, Destination.GOALS, Destination.MATRIX, Destination.HABITS, Destination.JOURNAL,
+private val bottomBar = listOf(Destination.CALENDAR, Destination.MATRIX, Destination.GOALS, Destination.TASKS)
+
+/** Everything else lives behind the "More" item of the bottom bar. */
+private val moreDestinations = listOf(
+    Destination.HABITS, Destination.JOURNAL, Destination.ROLES, Destination.MISSION, Destination.GUIDE, Destination.SETTINGS,
 )
 
 private val drawerGroups = listOf(
@@ -70,6 +75,26 @@ private fun MainScreen(vm: AppViewModel) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val holder = rememberSaveableStateHolder()
+    var showMore by remember { mutableStateOf(false) }
+
+    if (showMore) {
+        ModalBottomSheet(onDismissRequest = { showMore = false }) {
+            Column(Modifier.padding(bottom = 24.dp)) {
+                moreDestinations.forEach { d ->
+                    NavigationDrawerItem(
+                        label = { Text(stringResource(d.label)) },
+                        icon = { Icon(d.icon, null) },
+                        selected = dest == d,
+                        onClick = {
+                            dest = d
+                            showMore = false
+                        },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                }
+            }
+        }
+    }
 
     BackHandler(enabled = !drawerState.isOpen && dest != Destination.CALENDAR) { dest = Destination.CALENDAR }
     BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
@@ -133,6 +158,12 @@ private fun MainScreen(vm: AppViewModel) {
                                 label = { Text(stringResource(d.label), maxLines = 1) },
                             )
                         }
+                        NavigationBarItem(
+                            selected = dest in moreDestinations,
+                            onClick = { showMore = true },
+                            icon = { Icon(Icons.Rounded.MoreHoriz, null) },
+                            label = { Text(stringResource(R.string.nav_more), maxLines = 1) },
+                        )
                     }
                 },
             ) { pad ->

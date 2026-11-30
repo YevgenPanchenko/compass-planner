@@ -220,4 +220,14 @@
     <string name="tasks_later">Later</string>
     <string name="tasks_earlier">Earlier</string>
     <string name="tasks_empty">Nothing here yet.</string>
+
+    <!-- Version 2.2 -->
+    <string name="nav_more">More</string>
+    <string name="subtasks">Subtasks</string>
+    <string name="subtask">Subtask</string>
+    <string name="add_subtask">Add subtask</string>
+    <string name="subtask_placeholder">New subtask</string>
+    <string name="subtask_multi_hint">Press Next on the keyboard to add another one right away.</string>
+    <string name="done">Done</string>
+    <string name="add">Add</string>
 </resources>

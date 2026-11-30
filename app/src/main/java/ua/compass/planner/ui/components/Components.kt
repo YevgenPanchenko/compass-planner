@@ -27,6 +27,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -50,6 +56,7 @@ import ua.compass.planner.data.horizon
 import ua.compass.planner.data.Palette
 import ua.compass.planner.data.Quadrant
 import ua.compass.planner.data.Role
+import ua.compass.planner.data.Subtask
 import ua.compass.planner.data.Task
 import ua.compass.planner.data.quadrant
 import ua.compass.planner.reminders.Notifications
@@ -65,6 +72,7 @@ fun taskColor(task: Task, roles: Map<Long, Role>, goals: Map<Long, Goal>): Color
 
 fun taskMeta(task: Task, roles: Map<Long, Role>, goals: Map<Long, Goal>): String = listOfNotNull(
     task.time?.let(Dates::time),
+    task.subtasks.takeIf { it.isNotEmpty() }?.let { subs -> "☑ ${subs.count { it.done }}/${subs.size}" },
     task.goalId?.let { goals[it]?.title } ?: task.roleId?.let { roles[it]?.name },
 ).joinToString(" • ")
 
@@ -78,6 +86,8 @@ fun TaskCard(
     modifier: Modifier = Modifier,
     dragging: Boolean = false,
     showHandle: Boolean = true,
+    /** When set, the card shows its subtasks and an add-subtask button. */
+    subtaskActions: SubtaskActions? = null,
 ) {
     val elevation by animateDpAsState(if (dragging) 10.dp else 0.dp, label = "elevation")
     val scheme = MaterialTheme.colorScheme
@@ -89,65 +99,226 @@ fun TaskCard(
         shadowElevation = elevation,
         border = if (dragging) BorderStroke(1.5.dp, color) else null,
     ) {
-        Row(Modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.height(IntrinsicSize.Min)) {
             Box(
                 Modifier
                     .width(5.dp)
                     .fillMaxHeight()
                     .background(color)
             )
-            Checkbox(
-                checked = task.done,
-                onCheckedChange = { onToggle() },
-                colors = CheckboxDefaults.colors(checkedColor = color, uncheckedColor = color),
-            )
-            Column(
-                Modifier
-                    .weight(1f)
-                    .padding(vertical = 10.dp)
-            ) {
-                Text(
-                    task.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (task.done) scheme.onSurfaceVariant else scheme.onSurface,
-                    textDecoration = if (task.done) TextDecoration.LineThrough else null,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (meta.isNotEmpty()) {
-                    Text(
-                        meta,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = task.done,
+                        onCheckedChange = { onToggle() },
+                        colors = CheckboxDefaults.colors(checkedColor = color, uncheckedColor = color),
+                    )
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .padding(vertical = 10.dp)
+                    ) {
+                        Text(
+                            task.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (task.done) scheme.onSurfaceVariant else scheme.onSurface,
+                            textDecoration = if (task.done) TextDecoration.LineThrough else null,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (meta.isNotEmpty()) {
+                            Text(
+                                meta,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    if (task.reminderAt != null) {
+                        Icon(
+                            Icons.Rounded.Notifications,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .padding(start = 6.dp)
+                                .size(16.dp),
+                            tint = scheme.onSurfaceVariant,
+                        )
+                    }
+                    QuadrantBadge(task.quadrant, Modifier.padding(start = 6.dp))
+                    if (subtaskActions != null) {
+                        AddSubtaskButton(onClick = subtaskActions.onAdd, modifier = Modifier.padding(start = 6.dp))
+                    }
+                    if (showHandle) {
+                        Icon(
+                            Icons.Rounded.DragIndicator,
+                            contentDescription = stringResource(R.string.drag),
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .size(24.dp),
+                            tint = scheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Spacer(Modifier.width(12.dp))
+                    }
+                }
+                if (subtaskActions != null && task.subtasks.isNotEmpty()) {
+                    SubtaskList(
+                        task.subtasks,
+                        color,
+                        subtaskActions,
+                        Modifier.padding(start = 28.dp, end = 12.dp, bottom = 6.dp),
                     )
                 }
             }
-            if (task.reminderAt != null) {
-                Icon(
-                    Icons.Rounded.Notifications,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .padding(start = 6.dp)
-                        .size(16.dp),
-                    tint = scheme.onSurfaceVariant,
+        }
+    }
+}
+
+/** Callbacks for showing and changing a task's subtasks in place. */
+class SubtaskActions(
+    val onAdd: () -> Unit,
+    val onToggle: (Subtask) -> Unit,
+    val onEdit: (Subtask) -> Unit,
+)
+
+@Composable
+fun AddSubtaskButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    FilledTonalIconButton(onClick = onClick, modifier = modifier.size(44.dp)) {
+        Icon(Icons.Rounded.AddTask, stringResource(R.string.add_subtask), Modifier.size(26.dp))
+    }
+}
+
+@Composable
+fun SubtaskList(subtasks: List<Subtask>, color: Color, actions: SubtaskActions, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier) {
+        subtasks.forEach { sub ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { actions.onEdit(sub) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = sub.done,
+                    onCheckedChange = { actions.onToggle(sub) },
+                    modifier = Modifier.size(36.dp),
+                    colors = CheckboxDefaults.colors(checkedColor = color, uncheckedColor = color.copy(alpha = 0.7f)),
                 )
-            }
-            QuadrantBadge(task.quadrant, Modifier.padding(start = 6.dp))
-            if (showHandle) {
-                Icon(
-                    Icons.Rounded.DragIndicator,
-                    contentDescription = stringResource(R.string.drag),
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp)
-                        .size(24.dp),
-                    tint = scheme.onSurfaceVariant,
+                Text(
+                    sub.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (sub.done) scheme.onSurfaceVariant else scheme.onSurface,
+                    textDecoration = if (sub.done) TextDecoration.LineThrough else null,
+                    modifier = Modifier.padding(vertical = 4.dp),
                 )
-            } else {
-                Spacer(Modifier.width(12.dp))
             }
         }
+    }
+}
+
+/**
+ * Adds several subtasks in a row: each press of Enter or "Add" saves the text and clears the field.
+ */
+@Composable
+fun AddSubtasksDialog(taskTitle: String, onAdd: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    fun submit() {
+        if (text.isNotBlank()) onAdd(text)
+        text = ""
+    }
+    AlertDialog(
+        onDismissRequest = { submit(); onDismiss() },
+        title = { Text(stringResource(R.string.add_subtask)) },
+        text = {
+            Column {
+                Text(
+                    taskTitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    placeholder = { Text(stringResource(R.string.subtask_placeholder)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focus),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Next,
+                    ),
+                    keyboardActions = KeyboardActions(onNext = { submit() }),
+                )
+                Text(
+                    stringResource(R.string.subtask_multi_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { submit(); onDismiss() }) { Text(stringResource(R.string.done)) } },
+        dismissButton = { TextButton(onClick = { submit() }, enabled = text.isNotBlank()) { Text(stringResource(R.string.add)) } },
+    )
+}
+
+@Composable
+fun EditSubtaskDialog(subtask: Subtask, onSave: (String) -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    var text by remember { mutableStateOf(subtask.title) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.subtask)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { if (text.isNotBlank()) onSave(text); onDismiss() }) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { onDelete(); onDismiss() }) {
+                Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+            }
+        },
+    )
+}
+
+/** Subtask dialogs wired to the view model; returns the actions to hand to task cards. */
+@Composable
+fun rememberSubtaskActions(task: Task, vm: ua.compass.planner.ui.AppViewModel): SubtaskActions {
+    var adding by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Subtask?>(null) }
+    if (adding) {
+        AddSubtasksDialog(task.title, onAdd = { vm.addSubtasks(task.id, listOf(it)) }, onDismiss = { adding = false })
+    }
+    editing?.let { sub ->
+        EditSubtaskDialog(
+            sub,
+            onSave = { vm.renameSubtask(task.id, sub.id, it) },
+            onDelete = { vm.deleteSubtask(task.id, sub.id) },
+            onDismiss = { editing = null },
+        )
+    }
+    return remember(task.id) {
+        SubtaskActions(
+            onAdd = { adding = true },
+            onToggle = { vm.toggleSubtask(task.id, it.id) },
+            onEdit = { editing = it },
+        )
     }
 }
 

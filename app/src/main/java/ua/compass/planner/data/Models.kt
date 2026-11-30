@@ -61,6 +61,14 @@ data class Task(
     val done: Boolean = false,
     val order: Int = 0,
     val reminderAt: Long? = null,
+    val subtasks: List<Subtask> = emptyList(),
+)
+
+@Serializable
+data class Subtask(
+    val id: Long = 0,
+    val title: String = "",
+    val done: Boolean = false,
 )
 
 @Serializable

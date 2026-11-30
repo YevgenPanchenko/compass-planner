@@ -4,6 +4,7 @@ package ua.compass.planner.ui.editors
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,6 +30,7 @@ import ua.compass.planner.data.horizon
 import ua.compass.planner.data.JournalEntry
 import ua.compass.planner.data.Quadrant
 import ua.compass.planner.data.Role
+import ua.compass.planner.data.Subtask
 import ua.compass.planner.data.Task
 import ua.compass.planner.data.quadrant
 import ua.compass.planner.ui.AppViewModel
@@ -106,7 +109,7 @@ private fun TaskEditor(initial: Task, data: AppData, onSave: (Task) -> Unit, onD
     EditorScaffold(
         title = stringResource(if (isNew) R.string.task_new else R.string.task_edit),
         canSave = t.title.isNotBlank(),
-        onSave = { onSave(t.copy(title = t.title.trim())) },
+        onSave = { onSave(t.copy(title = t.title.trim(), subtasks = t.subtasks.filter { it.title.isNotBlank() })) },
         onClose = onClose,
         onDelete = if (isNew) null else ({ confirmDelete = true }),
     ) {
@@ -124,6 +127,50 @@ private fun TaskEditor(initial: Task, data: AppData, onSave: (Task) -> Unit, onD
             modifier = Modifier.fillMaxWidth(),
             minLines = 2,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        )
+
+        FieldLabel(stringResource(R.string.subtasks))
+        t.subtasks.forEach { sub ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = sub.done, onCheckedChange = { done ->
+                    t = t.copy(subtasks = t.subtasks.map { if (it.id == sub.id) it.copy(done = done) else it })
+                })
+                OutlinedTextField(
+                    value = sub.title,
+                    onValueChange = { title ->
+                        t = t.copy(subtasks = t.subtasks.map { if (it.id == sub.id) it.copy(title = title) else it })
+                    },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                )
+                IconButton(onClick = { t = t.copy(subtasks = t.subtasks.filterNot { it.id == sub.id }) }) {
+                    Icon(Icons.Rounded.Close, stringResource(R.string.delete))
+                }
+            }
+        }
+        var newSubtask by remember { mutableStateOf("") }
+        fun addSubtask() {
+            if (newSubtask.isBlank()) return
+            // Negative ids never clash with the store's ids, which are positive.
+            val id = minOf(0L, t.subtasks.minOfOrNull { it.id } ?: 0L) - 1
+            t = t.copy(subtasks = t.subtasks + Subtask(id = id, title = newSubtask.trim()))
+            newSubtask = ""
+        }
+        OutlinedTextField(
+            value = newSubtask,
+            onValueChange = { newSubtask = it },
+            placeholder = { Text(stringResource(R.string.subtask_placeholder)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            leadingIcon = { Icon(Icons.Rounded.AddTask, null) },
+            trailingIcon = {
+                if (newSubtask.isNotBlank()) {
+                    IconButton(onClick = { addSubtask() }) { Icon(Icons.Rounded.Add, stringResource(R.string.add)) }
+                }
+            },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+            keyboardActions = KeyboardActions(onNext = { addSubtask() }),
         )
 
         FieldLabel(stringResource(R.string.label_when))

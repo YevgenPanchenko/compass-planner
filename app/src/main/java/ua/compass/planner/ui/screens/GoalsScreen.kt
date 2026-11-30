@@ -31,7 +31,10 @@ import ua.compass.planner.data.goalOrder
 import ua.compass.planner.data.visibleInMonth
 import ua.compass.planner.data.visibleInWeek
 import ua.compass.planner.ui.AppViewModel
+import ua.compass.planner.ui.components.AddSubtaskButton
 import ua.compass.planner.ui.components.DrawerButton
+import ua.compass.planner.ui.components.SubtaskList
+import ua.compass.planner.ui.components.rememberSubtaskActions
 import ua.compass.planner.ui.components.EmptyState
 import ua.compass.planner.ui.components.PeriodNavigator
 import ua.compass.planner.ui.components.ReorderableColumn
@@ -254,6 +257,8 @@ private fun GoalCard(goal: Goal, tasks: List<Task>, roleName: String?, dragging:
 private fun GoalTaskRow(task: Task, color: Color, vm: AppViewModel) {
     val locale = currentLocale()
     val scheme = MaterialTheme.colorScheme
+    val subtaskActions = rememberSubtaskActions(task, vm)
+    Column {
     Row(
         Modifier
             .fillMaxWidth()
@@ -279,10 +284,16 @@ private fun GoalTaskRow(task: Task, color: Color, vm: AppViewModel) {
                     if (date == null) stringResource(R.string.inbox)
                     else Dates.format(LocalDate.ofEpochDay(date), "EE, d MMM", locale),
                     task.time?.let(Dates::time),
+                    task.subtasks.takeIf { it.isNotEmpty() }?.let { subs -> "☑ ${subs.count { it.done }}/${subs.size}" },
                 ).joinToString(" • "),
                 style = MaterialTheme.typography.labelSmall,
                 color = scheme.onSurfaceVariant,
             )
         }
+        AddSubtaskButton(onClick = subtaskActions.onAdd)
+    }
+    if (task.subtasks.isNotEmpty()) {
+        SubtaskList(task.subtasks, color, subtaskActions, Modifier.padding(start = 32.dp))
+    }
     }
 }
