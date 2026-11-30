@@ -206,4 +206,18 @@
     <string name="habit_show_month">Month calendar</string>
     <string name="habit_hide_month">Collapse</string>
     <string name="habit_month_count">This month: %1$d of %2$d days</string>
+
+    <!-- Version 2.1 -->
+    <string name="choose_date">Choose a date</string>
+    <string name="goal_monthly">This month</string>
+    <string name="goal_add_task_hint">Add the first task with the button above.</string>
+    <string name="nav_tasks">Tasks</string>
+    <string name="tasks_title">All tasks</string>
+    <string name="tasks_active">Active</string>
+    <string name="tasks_done">Done</string>
+    <string name="tasks_all">All</string>
+    <string name="tasks_overdue">Overdue</string>
+    <string name="tasks_later">Later</string>
+    <string name="tasks_earlier">Earlier</string>
+    <string name="tasks_empty">Nothing here yet.</string>
 </resources>

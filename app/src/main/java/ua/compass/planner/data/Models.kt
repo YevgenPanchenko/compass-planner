@@ -5,6 +5,7 @@ import ua.compass.planner.util.Dates
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 
 object Palette {
@@ -38,6 +39,8 @@ data class Goal(
     val month: Int? = null,
     val done: Boolean = false,
     val reminderAt: Long? = null,
+    /** Manual position among goals; ties fall back to long-term, then monthly, then weekly. */
+    val order: Int = 0,
 )
 
 @Serializable
@@ -101,6 +104,26 @@ val Goal.horizon: Horizon
 /** Whether this weekly goal belongs to the week starting on [start]. */
 fun Goal.inWeek(start: LocalDate, firstDay: DayOfWeek): Boolean =
     weekStart?.let { Dates.weekStart(LocalDate.ofEpochDay(it), firstDay) == start } ?: false
+
+private val Horizon.rank: Int
+    get() = when (this) {
+        Horizon.LONG -> 0
+        Horizon.MONTH -> 1
+        Horizon.WEEK -> 2
+    }
+
+/** Open goals first, then the user's manual order. */
+val goalOrder: Comparator<Goal> = compareBy({ it.done }, { it.order }, { it.horizon.rank })
+
+/** Goals shown for a week: that week's, those of the months it touches, and long-term ones. */
+fun Goal.visibleInWeek(start: LocalDate, firstDay: DayOfWeek): Boolean {
+    val m = month
+    return horizon == Horizon.LONG || inWeek(start, firstDay) || (m != null &&
+        (m == Dates.monthIndex(YearMonth.from(start)) || m == Dates.monthIndex(YearMonth.from(start.plusDays(6)))))
+}
+
+/** Goals shown for a month: that month's and long-term ones. */
+fun Goal.visibleInMonth(index: Int): Boolean = horizon == Horizon.LONG || month == index
 
 enum class Quadrant(val important: Boolean, val urgent: Boolean) {
     I(true, true), II(true, false), III(false, true), IV(false, false)

@@ -27,11 +27,15 @@ import ua.compass.planner.data.Goal
 import ua.compass.planner.data.Horizon
 import ua.compass.planner.data.Task
 import ua.compass.planner.data.horizon
-import ua.compass.planner.data.inWeek
+import ua.compass.planner.data.goalOrder
+import ua.compass.planner.data.visibleInMonth
+import ua.compass.planner.data.visibleInWeek
 import ua.compass.planner.ui.AppViewModel
 import ua.compass.planner.ui.components.DrawerButton
 import ua.compass.planner.ui.components.EmptyState
 import ua.compass.planner.ui.components.PeriodNavigator
+import ua.compass.planner.ui.components.ReorderableColumn
+import ua.compass.planner.ui.components.horizonShortLabel
 import ua.compass.planner.ui.components.goalTasksLabel
 import ua.compass.planner.util.Dates
 import ua.compass.planner.util.LocalFirstDayOfWeek
@@ -60,10 +64,10 @@ fun GoalsScreen(vm: AppViewModel) {
     val roles = remember(data.roles) { data.roles.associateBy { it.id } }
 
     val goals = when (horizon) {
-        Horizon.WEEK -> data.goals.filter { it.inWeek(weekStart, firstDay) }
-        Horizon.MONTH -> data.goals.filter { it.month == monthIndex }
+        Horizon.WEEK -> data.goals.filter { it.visibleInWeek(weekStart, firstDay) }
+        Horizon.MONTH -> data.goals.filter { it.visibleInMonth(monthIndex) }
         Horizon.LONG -> data.goals.filter { it.horizon == Horizon.LONG }
-    }.sortedBy { it.done }
+    }.sortedWith(goalOrder)
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -134,13 +138,21 @@ fun GoalsScreen(vm: AppViewModel) {
                 if (goals.isEmpty()) {
                     item { EmptyState(Icons.Rounded.Flag, stringResource(R.string.goals_empty)) }
                 }
-                items(goals, key = { it.id }) { goal ->
-                    GoalCard(
-                        goal = goal,
-                        tasks = data.tasks.filter { it.goalId == goal.id },
-                        roleName = goal.roleId?.let { roles[it]?.name },
-                        vm = vm,
-                    )
+                item(key = "goals") {
+                    ReorderableColumn(
+                        goals,
+                        key = { it.id },
+                        onReorder = { list -> vm.reorderGoals(list.map { it.id }) },
+                        spacing = 12.dp,
+                    ) { goal, dragging ->
+                        GoalCard(
+                            goal = goal,
+                            tasks = data.tasks.filter { it.goalId == goal.id },
+                            roleName = goal.roleId?.let { roles[it]?.name },
+                            dragging = dragging,
+                            vm = vm,
+                        )
+                    }
                 }
             }
         }
@@ -148,14 +160,17 @@ fun GoalsScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun GoalCard(goal: Goal, tasks: List<Task>, roleName: String?, vm: AppViewModel) {
+private fun GoalCard(goal: Goal, tasks: List<Task>, roleName: String?, dragging: Boolean, vm: AppViewModel) {
     var expanded by rememberSaveable(goal.id) { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     val color = Color(goal.color)
     Card(
         onClick = { expanded = !expanded },
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(
+            containerColor = if (dragging) scheme.surfaceContainerHigh else scheme.surfaceContainerLow
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (dragging) 8.dp else 0.dp),
     ) {
         Row(Modifier.height(IntrinsicSize.Min)) {
             Box(
@@ -179,10 +194,13 @@ private fun GoalCard(goal: Goal, tasks: List<Task>, roleName: String?, vm: AppVi
                             color = if (goal.done) scheme.onSurfaceVariant else scheme.onSurface,
                         )
                         Text(
-                            listOfNotNull(roleName, goalTasksLabel(goal, tasks)).joinToString(" • "),
+                            listOfNotNull(horizonShortLabel(goal), roleName, goalTasksLabel(goal, tasks)).joinToString(" • "),
                             style = MaterialTheme.typography.labelSmall,
                             color = scheme.onSurfaceVariant,
                         )
+                    }
+                    FilledTonalIconButton(onClick = { vm.newTaskForGoal(goal) }, modifier = Modifier.size(44.dp)) {
+                        Icon(Icons.Rounded.AddTask, stringResource(R.string.add_task_for_goal), Modifier.size(26.dp))
                     }
                     IconButton(onClick = { vm.editGoal(goal) }) {
                         Icon(Icons.Rounded.Edit, stringResource(R.string.edit), Modifier.size(20.dp))
@@ -217,10 +235,13 @@ private fun GoalCard(goal: Goal, tasks: List<Task>, roleName: String?, vm: AppVi
                         }
                         tasks.sortedWith(compareBy<Task>({ it.done }, { it.date ?: Long.MAX_VALUE }, { it.order }))
                             .forEach { task -> GoalTaskRow(task, color, vm) }
-                        TextButton(onClick = { vm.newTaskForGoal(goal) }) {
-                            Icon(Icons.Rounded.AddTask, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.add_task))
+                        if (tasks.isEmpty()) {
+                            Text(
+                                stringResource(R.string.goal_add_task_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = scheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 10.dp, bottom = 8.dp),
+                            )
                         }
                     }
                 }

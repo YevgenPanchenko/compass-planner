@@ -133,7 +133,7 @@ private fun TaskEditor(initial: Task, data: AppData, onSave: (Task) -> Unit, onD
                 onClick = { pickDate = true },
                 label = {
                     Text(
-                        if (date == null) stringResource(R.string.no_date_inbox)
+                        if (date == null) stringResource(R.string.choose_date)
                         else Dates.format(LocalDate.ofEpochDay(date), "EEE, d MMM yyyy", locale)
                     )
                 },

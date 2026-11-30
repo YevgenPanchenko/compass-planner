@@ -11,6 +11,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +28,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -219,6 +228,7 @@ fun PeriodGoalsCard(
     onToggle: (Goal) -> Unit,
     onEdit: (Goal) -> Unit,
     onAddTask: (Goal) -> Unit,
+    onReorder: (List<Long>) -> Unit,
 ) {
     var expanded by rememberSaveable(title) { mutableStateOf(true) }
     SectionCard {
@@ -253,18 +263,131 @@ fun PeriodGoalsCard(
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
-        goals.sortedBy { it.done }.forEach { goal ->
-            GoalLine(
-                goal = goal,
-                onToggle = { onToggle(goal) },
-                onClick = { onEdit(goal) },
-                subtitle = goalTasksLabel(goal, tasks),
-                trailing = {
-                    IconButton(onClick = { onAddTask(goal) }) {
-                        Icon(Icons.Rounded.AddTask, stringResource(R.string.add_task_for_goal), Modifier.size(20.dp))
+        ReorderableColumn(goals, key = { it.id }, onReorder = { list -> onReorder(list.map { it.id }) }) { goal, dragging ->
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+                shadowElevation = if (dragging) 6.dp else 0.dp,
+            ) {
+                GoalLine(
+                    goal = goal,
+                    onToggle = { onToggle(goal) },
+                    onClick = { onEdit(goal) },
+                    subtitle = horizonShortLabel(goal) + " • " + goalTasksLabel(goal, tasks),
+                    trailing = {
+                        IconButton(onClick = { onAddTask(goal) }) {
+                            Icon(
+                                Icons.Rounded.AddTask,
+                                stringResource(R.string.add_task_for_goal),
+                                Modifier.size(24.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Icon(
+                            Icons.Rounded.DragIndicator,
+                            stringResource(R.string.drag),
+                            Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun horizonShortLabel(goal: Goal): String = stringResource(
+    when (goal.horizon) {
+        Horizon.WEEK -> R.string.goal_weekly
+        Horizon.MONTH -> R.string.goal_monthly
+        Horizon.LONG -> R.string.goal_long_term
+    }
+)
+
+/**
+ * A plain column whose items can be reordered by long-pressing and dragging. [onReorder] gets the new
+ * order when the finger is lifted.
+ */
+@Composable
+fun <T> ReorderableColumn(
+    items: List<T>,
+    key: (T) -> Any,
+    onReorder: (List<T>) -> Unit,
+    modifier: Modifier = Modifier,
+    spacing: Dp = 0.dp,
+    itemContent: @Composable (item: T, dragging: Boolean) -> Unit,
+) {
+    var local by remember { mutableStateOf<List<T>?>(null) }
+    var draggingKey by remember { mutableStateOf<Any?>(null) }
+    var offset by remember { mutableFloatStateOf(0f) }
+    val heights = remember { mutableStateMapOf<Any, Int>() }
+    val currentItems by rememberUpdatedState(items)
+    val currentOnReorder by rememberUpdatedState(onReorder)
+    val haptic = LocalHapticFeedback.current
+    val spacingPx = with(LocalDensity.current) { spacing.toPx() }
+
+    // Drop the local copy once the saved order comes back.
+    LaunchedEffect(items) { if (draggingKey == null) local = null }
+
+    fun drag(dy: Float) {
+        val list = (local ?: currentItems).toMutableList()
+        val index = list.indexOfFirst { key(it) == draggingKey }
+        if (index < 0) return
+        offset += dy
+        if (offset > 0 && index < list.lastIndex) {
+            val step = (heights[key(list[index + 1])] ?: return) + spacingPx
+            if (offset > step / 2) {
+                list.add(index + 1, list.removeAt(index))
+                offset -= step
+                local = list
+            }
+        } else if (offset < 0 && index > 0) {
+            val step = (heights[key(list[index - 1])] ?: return) + spacingPx
+            if (offset < -step / 2) {
+                list.add(index - 1, list.removeAt(index))
+                offset += step
+                local = list
+            }
+        }
+    }
+
+    fun end() {
+        local?.let { currentOnReorder(it) }
+        draggingKey = null
+        offset = 0f
+    }
+
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing)) {
+        (local ?: items).forEach { item ->
+            val k = key(item)
+            val dragging = draggingKey == k
+            // key() keeps each item's composition (and its running gesture) attached to the item as it moves.
+            key(k) {
+            Box(
+                Modifier
+                    .onSizeChanged { heights[k] = it.height }
+                    .zIndex(if (dragging) 1f else 0f)
+                    .graphicsLayer { translationY = if (dragging) offset else 0f }
+                    .pointerInput(k) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                draggingKey = k
+                                offset = 0f
+                            },
+                            onDrag = { change, amount ->
+                                change.consume()
+                                drag(amount.y)
+                            },
+                            onDragEnd = { end() },
+                            onDragCancel = { end() },
+                        )
                     }
-                },
-            )
+            ) {
+                itemContent(item, dragging)
+            }
+            }
         }
     }
 }

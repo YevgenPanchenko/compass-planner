@@ -217,4 +217,18 @@
     <string name="habit_show_month">Календар місяця</string>
     <string name="habit_hide_month">Згорнути</string>
     <string name="habit_month_count">Цього місяця: %1$d з %2$d днів</string>
+
+    <!-- Version 2.1 -->
+    <string name="choose_date">Оберіть дату</string>
+    <string name="goal_monthly">На місяць</string>
+    <string name="goal_add_task_hint">Додайте першу задачу кнопкою вгорі.</string>
+    <string name="nav_tasks">Задачі</string>
+    <string name="tasks_title">Усі задачі</string>
+    <string name="tasks_active">Активні</string>
+    <string name="tasks_done">Виконані</string>
+    <string name="tasks_all">Усі</string>
+    <string name="tasks_overdue">Прострочені</string>
+    <string name="tasks_later">Пізніше</string>
+    <string name="tasks_earlier">Раніше</string>
+    <string name="tasks_empty">Тут поки порожньо.</string>
 </resources>

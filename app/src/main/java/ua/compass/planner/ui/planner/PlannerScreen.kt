@@ -32,7 +32,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ua.compass.planner.R
 import ua.compass.planner.data.AppData
 import ua.compass.planner.data.Horizon
-import ua.compass.planner.data.inWeek
+import ua.compass.planner.data.goalOrder
+import ua.compass.planner.data.visibleInMonth
+import ua.compass.planner.data.visibleInWeek
 import ua.compass.planner.data.isDone
 import ua.compass.planner.ui.AppViewModel
 import ua.compass.planner.ui.components.ColorDot
@@ -159,7 +161,7 @@ private fun WeekPlanner(vm: AppViewModel, data: AppData, weekStart: LocalDate, o
     }
     val firstDay = LocalFirstDayOfWeek.current
     val isCurrentWeek = Dates.weekStart(today, firstDay) == weekStart
-    val weekGoals = data.goals.filter { it.inWeek(weekStart, firstDay) }
+    val weekGoals = data.goals.filter { it.visibleInWeek(weekStart, firstDay) }.sortedWith(goalOrder)
     val overdue = remember(data.tasks, today) { overdueCount(data, today) }
     PlannerList(
         vm = vm,
@@ -178,6 +180,7 @@ private fun WeekPlanner(vm: AppViewModel, data: AppData, weekStart: LocalDate, o
                     onToggle = { vm.toggleGoal(it.id) },
                     onEdit = { vm.editGoal(it) },
                     onAddTask = { vm.newTaskForGoal(it) },
+                    onReorder = { vm.reorderGoals(it) },
                 )
             }
         },
@@ -298,7 +301,7 @@ private fun MonthView(
     val lead = first.toEpochDay() - gridStart.toEpochDay()
     val weeks = ((lead + month.lengthOfMonth() + 6) / 7).toInt()
     val monthIndex = Dates.monthIndex(month)
-    val monthGoals = data.goals.filter { it.month == monthIndex }
+    val monthGoals = data.goals.filter { it.visibleInMonth(monthIndex) }.sortedWith(goalOrder)
     val byDay = remember(data.tasks) { data.tasks.filter { it.date != null }.groupBy { it.date!! } }
     val roles = remember(data.roles) { data.roles.associateBy { it.id } }
     val goals = remember(data.goals) { data.goals.associateBy { it.id } }
@@ -382,6 +385,7 @@ private fun MonthView(
             onToggle = { vm.toggleGoal(it.id) },
             onEdit = { vm.editGoal(it) },
             onAddTask = { vm.newTaskForGoal(it) },
+            onReorder = { vm.reorderGoals(it) },
         )
         Row(Modifier.padding(top = 16.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(

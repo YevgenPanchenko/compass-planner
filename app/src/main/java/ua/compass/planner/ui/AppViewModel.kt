@@ -159,9 +159,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun saveGoal(goal: Goal) {
         repo.update { d ->
             if (d.goals.any { it.id == goal.id }) d.copy(goals = d.goals.map { if (it.id == goal.id) goal else it })
-            else d.copy(goals = d.goals + goal.copy(id = repo.newId()))
+            else {
+                // New long-term goals go on top, others at the bottom.
+                val order = if (goal.horizon == Horizon.LONG) (d.goals.minOfOrNull { it.order } ?: 1) - 1
+                else (d.goals.maxOfOrNull { it.order } ?: -1) + 1
+                d.copy(goals = d.goals + goal.copy(id = repo.newId(), order = order))
+            }
         }
         closeEditor()
+    }
+
+    fun reorderGoals(ids: List<Long>) {
+        val position = ids.withIndex().associate { (i, id) -> id to i }
+        repo.update { d -> d.copy(goals = d.goals.map { g -> position[g.id]?.let { g.copy(order = it) } ?: g }) }
     }
 
     fun deleteGoal(id: Long) {

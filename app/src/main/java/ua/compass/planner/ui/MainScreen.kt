@@ -30,22 +30,28 @@ import ua.compass.planner.ui.screens.MatrixScreen
 import ua.compass.planner.ui.screens.MissionScreen
 import ua.compass.planner.ui.screens.RolesScreen
 import ua.compass.planner.ui.screens.SettingsScreen
+import ua.compass.planner.ui.screens.TasksScreen
 
-private enum class Destination(val label: Int, val icon: ImageVector, val inBottomBar: Boolean) {
-    CALENDAR(R.string.nav_calendar, Icons.Rounded.CalendarMonth, true),
-    GOALS(R.string.nav_goals, Icons.Rounded.Flag, true),
-    MATRIX(R.string.nav_matrix, Icons.Rounded.GridView, true),
-    HABITS(R.string.nav_habits, Icons.Rounded.TaskAlt, true),
-    JOURNAL(R.string.nav_journal, Icons.Rounded.Book, true),
-    MISSION(R.string.nav_mission, Icons.Rounded.Explore, false),
-    ROLES(R.string.nav_roles, Icons.Rounded.Groups, false),
-    GUIDE(R.string.nav_guide, Icons.Rounded.Lightbulb, false),
-    SETTINGS(R.string.nav_settings, Icons.Rounded.Settings, false),
+private enum class Destination(val label: Int, val icon: ImageVector) {
+    GOALS(R.string.nav_goals, Icons.Rounded.Flag),
+    ROLES(R.string.nav_roles, Icons.Rounded.Groups),
+    TASKS(R.string.nav_tasks, Icons.Rounded.Checklist),
+    CALENDAR(R.string.nav_calendar, Icons.Rounded.CalendarMonth),
+    MATRIX(R.string.nav_matrix, Icons.Rounded.GridView),
+    HABITS(R.string.nav_habits, Icons.Rounded.TaskAlt),
+    JOURNAL(R.string.nav_journal, Icons.Rounded.Book),
+    MISSION(R.string.nav_mission, Icons.Rounded.Explore),
+    GUIDE(R.string.nav_guide, Icons.Rounded.Lightbulb),
+    SETTINGS(R.string.nav_settings, Icons.Rounded.Settings),
 }
 
+private val bottomBar = listOf(
+    Destination.CALENDAR, Destination.GOALS, Destination.MATRIX, Destination.HABITS, Destination.JOURNAL,
+)
+
 private val drawerGroups = listOf(
-    listOf(Destination.CALENDAR, Destination.GOALS, Destination.MATRIX, Destination.HABITS, Destination.JOURNAL),
-    listOf(Destination.MISSION, Destination.ROLES, Destination.GUIDE),
+    listOf(Destination.GOALS, Destination.ROLES, Destination.TASKS, Destination.CALENDAR, Destination.MATRIX),
+    listOf(Destination.HABITS, Destination.JOURNAL, Destination.MISSION, Destination.GUIDE),
     listOf(Destination.SETTINGS),
 )
 
@@ -119,7 +125,7 @@ private fun MainScreen(vm: AppViewModel) {
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = {
                     NavigationBar {
-                        Destination.entries.filter { it.inBottomBar }.forEach { d ->
+                        bottomBar.forEach { d ->
                             NavigationBarItem(
                                 selected = dest == d,
                                 onClick = { dest = d },
@@ -144,6 +150,7 @@ private fun MainScreen(vm: AppViewModel) {
                             Destination.JOURNAL -> JournalScreen(vm)
                             Destination.MISSION -> MissionScreen(vm)
                             Destination.ROLES -> RolesScreen(vm)
+                            Destination.TASKS -> TasksScreen(vm)
                             Destination.GUIDE -> GuideScreen()
                             Destination.SETTINGS -> SettingsScreen(vm)
                         }
