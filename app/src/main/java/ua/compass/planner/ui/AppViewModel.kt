@@ -279,10 +279,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // Journal
 
-    fun openJournal(date: Long) {
-        _editor.value = EditorRequest.JournalEdit(
-            data.value.journal.firstOrNull { it.date == date } ?: JournalEntry(date = date)
-        )
+    /** Starts a new entry; a day can hold any number of them. */
+    fun newJournalEntry(date: Long) {
+        _editor.value = EditorRequest.JournalEdit(JournalEntry(date = date))
     }
 
     fun editJournal(entry: JournalEntry) {

@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ua.compass.planner.R
+import ua.compass.planner.data.JournalEntry
 import ua.compass.planner.ui.AppViewModel
 import ua.compass.planner.ui.components.DrawerButton
 import ua.compass.planner.ui.components.EmptyState
@@ -33,9 +34,9 @@ fun JournalScreen(vm: AppViewModel) {
         topBar = { TopAppBar(title = { Text(stringResource(R.string.journal_title)) }, navigationIcon = { DrawerButton() }) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { vm.openJournal(Dates.todayEpoch()) },
+                onClick = { vm.newJournalEntry(Dates.todayEpoch()) },
                 icon = { Icon(Icons.Rounded.Edit, null) },
-                text = { Text(stringResource(R.string.journal_today)) },
+                text = { Text(stringResource(R.string.journal_add)) },
             )
         },
     ) { pad ->
@@ -49,7 +50,7 @@ fun JournalScreen(vm: AppViewModel) {
             if (data.journal.isEmpty()) {
                 item { EmptyState(Icons.Rounded.Book, stringResource(R.string.journal_empty)) }
             }
-            items(data.journal.sortedByDescending { it.date }, key = { it.id }) { entry ->
+            items(data.journal.sortedWith(compareByDescending<JournalEntry> { it.date }.thenByDescending { it.id }), key = { it.id }) { entry ->
                 Card(
                     onClick = { vm.editJournal(entry) },
                     shape = RoundedCornerShape(18.dp),

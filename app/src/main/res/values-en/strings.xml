@@ -71,7 +71,7 @@
     <string name="habit_reminder_daily">Remind me daily</string>
 
     <string name="journal_title">Journal</string>
-    <string name="journal_today">Today\'s entry</string>
+    <string name="journal_add">Add entry</string>
     <string name="journal_empty">Your journal is empty. Sum up the day: what went well, what you learned, what to change tomorrow.</string>
     <string name="journal_prompts_label">Prompts for reflection</string>
     <string name="journal_placeholder">How was your day?</string>

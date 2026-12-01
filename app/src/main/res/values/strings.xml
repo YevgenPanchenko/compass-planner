@@ -77,7 +77,7 @@
 
     <!-- Journal -->
     <string name="journal_title">Щоденник</string>
-    <string name="journal_today">Запис за сьогодні</string>
+    <string name="journal_add">Додати запис</string>
     <string name="journal_empty">Щоденник порожній. Підсумовуйте день: що вдалося, чого навчилися, що змінити завтра.</string>
     <string name="journal_prompts_label">Питання для роздумів</string>
     <string name="journal_placeholder">Як минув день?</string>
